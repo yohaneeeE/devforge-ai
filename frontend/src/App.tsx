@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react';
+import { Activity, Building2, CheckCircle2, FileText, FolderKanban, LayoutGrid, Settings, Terminal, Users } from 'lucide-react';
+import { DEPARTMENTS, EMPLOYEES, type Employee } from './data/companyData';
+import { PhaserOffice } from './components/PhaserOffice';
+
+type Page = 'office' | 'command' | 'projects' | 'directory' | 'tasks' | 'workflow' | 'docs' | 'logs' | 'settings';
+
+export function App() {
+  const [page, setPage] = useState<Page>('office');
+  const [employees, setEmployees] = useState<Employee[]>(EMPLOYEES);
+  const [selectedEmp, setSelectedEmp] = useState<Employee | null>(null);
+  const [commandInput, setCommandInput] = useState('');
+  const [activePhase, setActivePhase] = useState(1);
+  const [logs, setLogs] = useState<string[]>([
+    '[Orchestrator] DevForge AI initialized. 8 departments, 40 employees ready.',
+  ]);
+  const [search, setSearch] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
+
+  useEffect(() => {
+    const wsUrl = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8000/ws/office';
+    const ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      setWsConnected(true);
+      setLogs(prev => ['[WebSocket] Connected to DevForge AI backend.', ...prev]);
+    };
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg.event === 'department.phase_started' && msg.summary) {
+          setLogs(prev => [`[Orchestrator:${msg.mode}] Phase ${msg.phase} — ${msg.summary}`, ...prev]);
+        }
+      } catch {
+        // ignore non-JSON frames
+      }
+    };
+    ws.onclose = () => setWsConnected(false);
+    ws.onerror = () => setWsConnected(false);
+    return () => ws.close();
+  }, []);
+
+  const runCommand = async (raw: string) => {
+    const cmd = raw.trim();
+    if (!cmd) return;
+    const phaseMap: Record<string, number> = {
+      '/intake': 1, '/research': 2, '/design': 3, '/build': 4,
+      '/qa': 5, '/docs': 6, '/deploy': 7, '/maintain': 8,
+    };
+    const nextPhase = phaseMap[cmd.toLowerCase()];
+    if (nextPhase) {
+      setActivePhase(nextPhase);
+      const dept = DEPARTMENTS[nextPhase - 1];
+      setEmployees(prev => prev.map(e =>
+        e.department === dept.id
+          ? { ...e, status: 'WORKING', currentTask: `Executing Phase ${dept.phase}: ${dept.label}` }
+          : { ...e, status: 'IDLE' }
+      ));
+      setLogs(prev => [`[CEO -> Orchestrator] ${cmd} | Activated ${dept.name} (5 employees)`, ...prev]);
+    } else {
+      setLogs(prev => [`[CEO] ${cmd}`, ...prev]);
+    }
+    setCommandInput('');
+
+    // Forward to FastAPI backend when available
+    try {
+      const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000';
+      const res = await fetch(`${apiUrl}/api/v1/orchestrator/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: cmd }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (!wsConnected && data.summary) {
+          setLogs(prev => [`[Orchestrator:${data.mode}] ${data.summary}`, ...prev]);
+        }
+      }
+    } catch {
+      // Backend offline; keep local simulation running
+    }
+  };
+
+  const navItems: { id: Page; label: string; icon: typeof Building2 }[] = [
+    { id: 'office', label: 'Virtual Office', icon: Building2 },
+    { id: 'command', label: 'Command Center', icon: Terminal },
+    { id: 'directory', label: '40 Employees', icon: Users },
+    { id: 'workflow', label: '8-Phase Pipeline', icon: LayoutGrid },
+    { id: 'tasks', label: 'Task Board', icon: CheckCircle2 },
+    { id: 'projects', label: 'Projects', icon: FolderKanban },
+    { id: 'docs', label: 'Document Center', icon: FileText },
+    { id: 'logs', label: 'Activity Logs', icon: Activity },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">DevForge <span>AI</span></div>
+        {navItems.map(item => {
+          const Icon = item.icon;
+          return (
+            <button key={item.id} className={`nav-btn ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)}>
+              <Icon size={16} /> {item.label}
+            </button>
+          );
+        })}
+      </aside>
+
+      <main className="main">
+        <div className="topbar">
+          <h2>{navItems.find(n => n.id === page)?.label}</h2>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <span className="pill">{wsConnected ? '🟢 Live Backend' : '🟡 Local Mode'}</span>
+            <span className="pill">CEO: Human</span>
+            <span className="pill">Phase {activePhase}/8: {DEPARTMENTS[activePhase - 1].name}</span>
+          </div>
+        </div>
+
+        {page === 'office' && (
+          <>
+            <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <strong style={{ color: 'var(--purple)' }}>CEO Office &amp; AI Orchestrator Command Center</strong>
+                <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>Click any employee workstation below to inspect their profile, skills, and current task.</div>
+              </div>
+              <button className="btn cyan" onClick={() => runCommand(`/intake`)}>Start Phase 1 (/intake)</button>
+            </div>
+
+            <PhaserOffice
+              employees={employees}
+              onSelectEmployee={setSelectedEmp}
+            />
+
+            {selectedEmp && (
+              <div className="card" style={{ marginTop: '18px', borderColor: 'var(--cyan)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3>{selectedEmp.name} ({selectedEmp.id}) — {selectedEmp.role}</h3>
+                  <button className="btn" onClick={() => setSelectedEmp(null)}>Close</button>
+                </div>
+                <p style={{ color: 'var(--muted)', marginTop: '8px', fontSize: '0.9rem' }}>
+                  Status: <strong style={{ color: 'var(--cyan)' }}>{selectedEmp.status}</strong> &bull; Task: {selectedEmp.currentTask}
+                </p>
+                {selectedEmp.skills && selectedEmp.skills.length > 0 && (
+                  <p style={{ color: 'var(--muted)', marginTop: '6px', fontSize: '0.84rem' }}>
+                    Skills: {selectedEmp.skills.join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {page === 'command' && (
+          <div className="card">
+            <div className="cmd-bar">
+              <input value={commandInput} onChange={e => setCommandInput(e.target.value)} placeholder="Type CEO command (/intake, /research, /design, /build, /qa, /docs, /deploy, /maintain)..." onKeyDown={e => e.key === 'Enter' && runCommand(commandInput)} />
+              <button className="btn" onClick={() => runCommand(commandInput)}>Execute</button>
+            </div>
+            <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
+              Supported: <code>/intake</code> <code>/research</code> <code>/design</code> <code>/build</code> <code>/qa</code> <code>/docs</code> <code>/deploy</code> <code>/maintain</code>
+            </div>
+          </div>
+        )}
+
+        {page === 'directory' && (
+          <div className="card">
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search 40 employees by name or role..." style={{ width: '100%', marginBottom: '14px' }} />
+            <table>
+              <thead><tr><th>ID</th><th>Employee</th><th>Role</th><th>Department</th><th>Status</th></tr></thead>
+              <tbody>
+                {employees.filter(e => e.name.toLowerCase().includes(search.toLowerCase()) || e.role.toLowerCase().includes(search.toLowerCase())).map(e => (
+                  <tr key={e.id}><td>{e.id}</td><td>{e.name}</td><td>{e.role}</td><td>{e.department}</td><td>{e.status}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {page === 'workflow' && (
+          <div className="card">
+            <table>
+              <thead><tr><th>Phase</th><th>Department</th><th>Deliverables</th><th>Status</th></tr></thead>
+              <tbody>
+                {DEPARTMENTS.map(d => (
+                  <tr key={d.id}>
+                    <td>Phase {d.phase}</td><td><strong>{d.name}</strong></td><td>{d.deliverables.join(', ')}</td>
+                    <td style={{ color: d.phase === activePhase ? 'var(--cyan)' : d.phase < activePhase ? 'var(--green)' : 'var(--muted)' }}>
+                      {d.phase === activePhase ? 'Active' : d.phase < activePhase ? 'Completed' : 'Pending'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {(page === 'tasks' || page === 'projects' || page === 'docs' || page === 'settings') && (
+          <div className="card">
+            <p style={{ color: 'var(--muted)' }}>Connected to DevForge AI FastAPI backend (<code>http://localhost:8000/api/v1</code>). Start the backend via Docker Compose or Uvicorn to persist projects, deliverables, and Gemini executions.</p>
+          </div>
+        )}
+
+        {page === 'logs' && (
+          <div className="card">
+            {logs.map((l, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: '0.86rem' }}>{l}</div>)}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default App;
