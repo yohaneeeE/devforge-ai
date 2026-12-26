@@ -7,13 +7,38 @@ type Page = 'office' | 'command' | 'projects' | 'directory' | 'tasks' | 'workflo
 
 export function App() {
   const [page, setPage] = useState<Page>('office');
-  const [employees, setEmployees] = useState<Employee[]>(EMPLOYEES);
+  const [employees, setEmployees] = useState<Employee[]>(() => {
+    try {
+      const saved = localStorage.getItem('devforge_employees');
+      return saved ? JSON.parse(saved) : EMPLOYEES;
+    } catch {
+      return EMPLOYEES;
+    }
+  });
   const [selectedEmp, setSelectedEmp] = useState<Employee | null>(null);
   const [commandInput, setCommandInput] = useState('');
-  const [activePhase, setActivePhase] = useState(1);
-  const [logs, setLogs] = useState<string[]>([
-    '[Orchestrator] DevForge AI initialized. 8 departments, 40 employees ready.',
-  ]);
+  const [activePhase, setActivePhase] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('devforge_phase'));
+    return saved >= 1 && saved <= 8 ? saved : 1;
+  });
+  const [logs, setLogs] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('devforge_logs');
+      return saved ? JSON.parse(saved) : ['[Orchestrator] DevForge AI initialized. 8 departments, 40 employees ready.'];
+    } catch {
+      return ['[Orchestrator] DevForge AI initialized. 8 departments, 40 employees ready.'];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('devforge_employees', JSON.stringify(employees));
+      localStorage.setItem('devforge_phase', String(activePhase));
+      localStorage.setItem('devforge_logs', JSON.stringify(logs.slice(0, 50)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [employees, activePhase, logs]);
   const [search, setSearch] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
 
