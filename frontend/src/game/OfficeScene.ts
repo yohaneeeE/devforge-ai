@@ -17,6 +17,7 @@ interface AgentActor {
   emp: Employee;
   container: Phaser.GameObjects.Container;
   statusDot: Phaser.GameObjects.Arc;
+  statusText: Phaser.GameObjects.Text;
   homeX: number;
   homeY: number;
   x: number;
@@ -320,8 +321,17 @@ export class OfficeScene extends Phaser.Scene {
       }).setOrigin(0.5, 0);
 
       const statusDot = this.add.circle(7, -24, 3, emp.status === 'WORKING' ? 0x22c55e : 0x94a3b8);
-      container.add([sprite, label, statusDot]);
-      container.setSize(24, 36);
+      const statusText = this.add.text(0, -39, emp.status, {
+        fontSize: '7px',
+        fontStyle: 'bold',
+        color: emp.status === 'WORKING' ? '#86efac' : '#cbd5e1',
+        backgroundColor: emp.status === 'WORKING' ? '#14532ddd' : '#1e293bdd',
+        padding: { x: 3, y: 1 },
+        fontFamily: 'Inter, monospace',
+      }).setOrigin(0.5, 0.5);
+
+      container.add([sprite, label, statusDot, statusText]);
+      container.setSize(24, 42);
       container.setInteractive({ useHandCursor: true });
       container.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         pointer.event.stopPropagation();
@@ -332,6 +342,7 @@ export class OfficeScene extends Phaser.Scene {
         emp,
         container,
         statusDot,
+        statusText,
         homeX: dx,
         homeY: py,
         x: dx,
@@ -407,6 +418,9 @@ export class OfficeScene extends Phaser.Scene {
       actor.emp = next;
       actor.isTyping = next.status === 'WORKING';
       actor.statusDot.setFillStyle(next.status === 'WORKING' ? 0x22c55e : next.status === 'THINKING' ? 0xf59e0b : 0x94a3b8);
+      actor.statusText.setText(next.status);
+      actor.statusText.setColor(next.status === 'WORKING' ? '#86efac' : next.status === 'THINKING' ? '#fde68a' : '#cbd5e1');
+      actor.statusText.setBackgroundColor(next.status === 'WORKING' ? '#14532ddd' : next.status === 'THINKING' ? '#78350fdd' : '#1e293bdd');
     });
   }
 
