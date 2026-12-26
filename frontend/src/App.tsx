@@ -17,27 +17,47 @@ export function App() {
   const [search, setSearch] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
 
+  const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000';
+  const wsUrl = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8000/ws/office';
+
   useEffect(() => {
-    const wsUrl = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8000/ws/office';
-    const ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      setWsConnected(true);
-      setLogs(prev => ['[WebSocket] Connected to DevForge AI backend.', ...prev]);
-    };
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        if (msg.event === 'department.phase_started' && msg.summary) {
-          setLogs(prev => [`[Orchestrator:${msg.mode}] Phase ${msg.phase} — ${msg.summary}`, ...prev]);
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ws: WebSocket | null = null;
+
+    const connect = () => {
+      if (closed) return;
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        setWsConnected(true);
+        setLogs(prev => ['[WebSocket] Connected to DevForge AI backend.', ...prev.slice(0, 49)]);
+      };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.event === 'department.phase_started' && msg.summary) {
+            setLogs(prev => [`[Orchestrator:${msg.mode}] Phase ${msg.phase} — ${msg.summary}`, ...prev.slice(0, 49)]);
+          }
+        } catch {
+          // ignore non-JSON frames
         }
-      } catch {
-        // ignore non-JSON frames
-      }
+      };
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!closed) {
+          timer = setTimeout(connect, 5000);
+        }
+      };
+      ws.onerror = () => setWsConnected(false);
     };
-    ws.onclose = () => setWsConnected(false);
-    ws.onerror = () => setWsConnected(false);
-    return () => ws.close();
-  }, []);
+
+    connect();
+    return () => {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      ws?.close();
+    };
+  }, [wsUrl]);
 
   const runCommand = async (raw: string) => {
     const cmd = raw.trim();
@@ -154,10 +174,12 @@ export function App() {
           <div className="card">
             <div className="cmd-bar">
               <input value={commandInput} onChange={e => setCommandInput(e.target.value)} placeholder="Type CEO command (/intake, /research, /design, /build, /qa, /docs, /deploy, /maintain)..." onKeyDown={e => e.key === 'Enter' && runCommand(commandInput)} />
-              <button className="btn" onClick={() => runCommand(commandInput)}>Execute</button>
+              <button className="btn cyan" onClick={() => runCommand(commandInput)}>Execute</button>
             </div>
-            <div style={{ fontSize: '0.84rem', color: 'var(--muted)' }}>
-              Supported: <code>/intake</code> <code>/research</code> <code>/design</code> <code>/build</code> <code>/qa</code> <code>/docs</code> <code>/deploy</code> <code>/maintain</code>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+              {['/intake', '/research', '/design', '/build', '/qa', '/docs', '/deploy', '/maintain'].map(c => (
+                <button key={c} className="btn" onClick={() => runCommand(c)}>{c}</button>
+              ))}
             </div>
           </div>
         )}
@@ -194,9 +216,63 @@ export function App() {
           </div>
         )}
 
-        {(page === 'tasks' || page === 'projects' || page === 'docs' || page === 'settings') && (
+        {page === 'tasks' && (
           <div className="card">
-            <p style={{ color: 'var(--muted)' }}>Connected to DevForge AI FastAPI backend (<code>http://localhost:8000/api/v1</code>). Start the backend via Docker Compose or Uvicorn to persist projects, deliverables, and Gemini executions.</p>
+            <h3 style={{ marginBottom: '12px' }}>Live Task Board</h3>
+            <table>
+              <thead><tr><th>Employee</th><th>Department</th><th>Current Task</th><th>Status</th></tr></thead>
+              <tbody>
+                {employees.filter(e => e.status === 'WORKING').length === 0 ? (
+                  <tr><td colSpan={4} style={{ color: 'var(--muted)' }}>All 40 employees are currently IDLE. Run a CEO command in Command Center to assign tasks!</td></tr>
+                ) : (
+                  employees.filter(e => e.status === 'WORKING').map(e => (
+                    <tr key={e.id}><td>{e.name} ({e.id})</td><td>{e.department}</td><td>{e.currentTask}</td><td style={{ color: 'var(--green)' }}>WORKING</td></tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {page === 'projects' && (
+          <div className="card">
+            <h3 style={{ marginBottom: '8px' }}>Active Project: DevForge AI Platform</h3>
+            <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>
+              Phase <strong>{activePhase}/8</strong> ({DEPARTMENTS[activePhase - 1].name}) &bull; Active Employees: <strong>{employees.filter(e => e.status === 'WORKING').length}</strong> / 40
+            </p>
+            <div style={{ marginTop: '12px', height: '10px', background: '#1e293b', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ width: `${(activePhase / 8) * 100}%`, height: '100%', background: 'linear-gradient(90deg, #a78bfa, #22d3ee)' }} />
+            </div>
+          </div>
+        )}
+
+        {page === 'docs' && (
+          <div className="card">
+            <h3 style={{ marginBottom: '12px' }}>Document Center — Deliverables</h3>
+            <table>
+              <thead><tr><th>Phase</th><th>Department</th><th>Deliverable</th><th>Status</th></tr></thead>
+              <tbody>
+                {DEPARTMENTS.flatMap(d => d.deliverables.map(file => (
+                  <tr key={`${d.id}-${file}`}>
+                    <td>P{d.phase}</td>
+                    <td>{d.name}</td>
+                    <td><code>{file}</code></td>
+                    <td style={{ color: d.phase < activePhase ? 'var(--green)' : d.phase === activePhase ? 'var(--cyan)' : 'var(--muted)' }}>
+                      {d.phase < activePhase ? 'Ready' : d.phase === activePhase ? 'In Progress' : 'Pending'}
+                    </td>
+                  </tr>
+                )))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {page === 'settings' && (
+          <div className="card">
+            <h3 style={{ marginBottom: '12px' }}>System &amp; Connection Settings</h3>
+            <p style={{ fontSize: '0.9rem', marginBottom: '6px' }}>Backend API: <code>{apiUrl}</code></p>
+            <p style={{ fontSize: '0.9rem', marginBottom: '6px' }}>WebSocket URL: <code>{wsUrl}</code></p>
+            <p style={{ fontSize: '0.9rem' }}>Connection Status: <strong>{wsConnected ? '🟢 Live Backend' : '🟡 Local Mode (auto-reconnecting every 5s)'}</strong></p>
           </div>
         )}
 
