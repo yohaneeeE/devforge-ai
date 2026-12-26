@@ -149,12 +149,21 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   public resetCamera() {
-    this.cameras.main.setZoom(0.85);
-    this.cameras.main.centerOn(700, 440);
+    const cam = this.cameras.main;
+    const worldW = 1400;
+    const worldH = 880;
+    const scaleX = cam.width / worldW;
+    const scaleY = cam.height / worldH;
+    const fitZoom = Phaser.Math.Clamp(Math.min(scaleX, scaleY) * 0.94, 0.25, 1.2);
+    cam.setZoom(fitZoom);
+    cam.centerOn(worldW / 2, worldH / 2);
   }
 
   private setupCameraControls() {
     this.resetCamera();
+    this.scale.on('resize', () => {
+      this.resetCamera();
+    });
 
     this.input.on('wheel', (_p: unknown, _g: unknown, _dx: number, dy: number) => {
       this.zoomBy(dy > 0 ? -0.1 : 0.1);
