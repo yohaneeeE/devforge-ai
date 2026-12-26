@@ -20,10 +20,12 @@ interface AgentActor {
   statusText: Phaser.GameObjects.Text;
   homeX: number;
   homeY: number;
+  homeDoorX: number;
+  homeDoorY: number;
   x: number;
   y: number;
-  targetX: number;
-  targetY: number;
+  waypoints: Array<{ x: number; y: number }>;
+  progress: number;
   waitTimer: number;
   isTyping: boolean;
   animTime: number;
@@ -338,6 +340,9 @@ export class OfficeScene extends Phaser.Scene {
         this.onSelectEmployee?.(emp);
       });
 
+      const homeDoorX = room.x + room.w / 2;
+      const homeDoorY = room.y + room.h + 10;
+
       this.actors.set(emp.id, {
         emp,
         container,
@@ -345,10 +350,12 @@ export class OfficeScene extends Phaser.Scene {
         statusText,
         homeX: dx,
         homeY: py,
+        homeDoorX,
+        homeDoorY,
         x: dx,
         y: py,
-        targetX: dx,
-        targetY: py,
+        waypoints: [],
+        progress: emp.status === 'WORKING' ? 5 : 0,
         waitTimer: 1 + (i * 1.3) + Math.random() * 4,
         isTyping: emp.status === 'WORKING',
         animTime: i * 0.5,
@@ -357,20 +364,26 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private pickRoamTarget(actor: AgentActor) {
-    // 45% chance to stroll to a shared lifestyle room, 55% chance to roam nearby
+    // 45% chance to stroll via doorways to a shared lifestyle room, 55% chance to roam nearby
     const roll = Math.random();
     if (roll < 0.45) {
       const hangoutRooms = ['cafe', 'gym', 'lounge', 'meeting'];
       const chosenId = hangoutRooms[Math.floor(Math.random() * hangoutRooms.length)];
       const room = this.rooms.find((r) => r.id === chosenId);
       if (room) {
-        actor.targetX = room.x + 55 + Math.random() * (room.w - 110);
-        actor.targetY = room.y + 80 + Math.random() * (room.h - 120);
+        const destDoorX = room.x + room.w / 2;
+        const destDoorY = room.y + room.h + 10;
+        actor.waypoints = [
+          { x: actor.homeDoorX, y: actor.homeDoorY },
+          { x: destDoorX, y: destDoorY },
+          { x: room.x + 65 + Math.random() * (room.w - 130), y: room.y + 85 + Math.random() * (room.h - 125) },
+        ];
         return;
       }
     }
-    actor.targetX = actor.homeX + (Math.random() - 0.5) * 70;
-    actor.targetY = actor.homeY + (Math.random() - 0.5) * 40;
+    actor.waypoints = [
+      { x: actor.homeX + (Math.random() - 0.5) * 60, y: actor.homeY + (Math.random() - 0.5) * 32 },
+    ];
   }
 
   update(_time: number, delta: number) {
@@ -379,32 +392,47 @@ export class OfficeScene extends Phaser.Scene {
       actor.animTime += dt;
 
       if (actor.isTyping) {
-        // Working employees return straight to their assigned desk and type
-        actor.targetX = actor.homeX;
-        actor.targetY = actor.homeY;
+        const distHome = Math.hypot(actor.homeX - actor.x, actor.homeY - actor.y);
+        if (distHome > 4 && actor.waypoints.length === 0) {
+          actor.waypoints = [
+            { x: actor.homeDoorX, y: actor.homeDoorY },
+            { x: actor.homeX, y: actor.homeY },
+          ];
+        }
       }
 
-      const dx = actor.targetX - actor.x;
-      const dy = actor.targetY - actor.y;
-      const dist = Math.hypot(dx, dy);
+      if (actor.waypoints.length > 0) {
+        const next = actor.waypoints[0];
+        const dx = next.x - actor.x;
+        const dy = next.y - actor.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = actor.isTyping ? 105 : 58;
 
-      if (dist > 3) {
-        const speed = actor.isTyping ? 95 : 52;
-        actor.x += (dx / dist) * speed * dt;
-        actor.y += (dy / dist) * speed * dt;
-        const stepBob = Math.abs(Math.sin(actor.animTime * 11)) * 3.5;
-        actor.container.setPosition(actor.x, actor.y - stepBob);
+        if (dist > 4) {
+          actor.x += (dx / dist) * speed * dt;
+          actor.y += (dy / dist) * speed * dt;
+          const stepBob = Math.abs(Math.sin(actor.animTime * 11)) * 3.5;
+          actor.container.setPosition(actor.x, actor.y - stepBob);
+        } else {
+          actor.x = next.x;
+          actor.y = next.y;
+          actor.waypoints.shift();
+        }
       } else {
-        actor.x = actor.targetX;
-        actor.y = actor.targetY;
         const idleBob = actor.isTyping ? Math.sin(actor.animTime * 11) * 1.5 : Math.sin(actor.animTime * 2) * 0.6;
         actor.container.setPosition(actor.x, actor.y + idleBob);
 
-        if (!actor.isTyping) {
+        if (actor.isTyping) {
+          if (actor.progress < 100) {
+            actor.progress = Math.min(100, actor.progress + dt * 6.5);
+          }
+          const pct = Math.round(actor.progress);
+          actor.statusText.setText(pct >= 100 ? 'DONE • 100%' : `WORKING • ${pct}%`);
+        } else {
           actor.waitTimer -= dt;
           if (actor.waitTimer <= 0) {
             this.pickRoamTarget(actor);
-            actor.waitTimer = 3.5 + Math.random() * 5.5;
+            actor.waitTimer = 4 + Math.random() * 5;
           }
         }
       }
@@ -415,10 +443,18 @@ export class OfficeScene extends Phaser.Scene {
     this.actors.forEach((actor, id) => {
       const next = updated.find((e) => e.id === id);
       if (!next) return;
+      const wasTyping = actor.isTyping;
       actor.emp = next;
       actor.isTyping = next.status === 'WORKING';
+      if (actor.isTyping && !wasTyping) {
+        actor.progress = 1;
+        actor.waypoints = [
+          { x: actor.homeDoorX, y: actor.homeDoorY },
+          { x: actor.homeX, y: actor.homeY },
+        ];
+      }
       actor.statusDot.setFillStyle(next.status === 'WORKING' ? 0x22c55e : next.status === 'THINKING' ? 0xf59e0b : 0x94a3b8);
-      actor.statusText.setText(next.status);
+      actor.statusText.setText(next.status === 'WORKING' ? `WORKING • ${Math.round(actor.progress)}%` : next.status);
       actor.statusText.setColor(next.status === 'WORKING' ? '#86efac' : next.status === 'THINKING' ? '#fde68a' : '#cbd5e1');
       actor.statusText.setBackgroundColor(next.status === 'WORKING' ? '#14532ddd' : next.status === 'THINKING' ? '#78350fdd' : '#1e293bdd');
     });
