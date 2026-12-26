@@ -6,9 +6,10 @@ import type { Employee } from '../data/companyData';
 interface Props {
   employees: Employee[];
   onSelectEmployee: (emp: Employee) => void;
+  onPhaseComplete?: () => void;
 }
 
-export function PhaserOffice({ employees, onSelectEmployee }: Props) {
+export function PhaserOffice({ employees, onSelectEmployee, onPhaseComplete }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
 
@@ -30,7 +31,7 @@ export function PhaserOffice({ employees, onSelectEmployee }: Props) {
       scene: [scene],
     });
 
-    game.scene.start('OfficeScene', { employees, onSelectEmployee });
+    game.scene.start('OfficeScene', { employees, onSelectEmployee, onPhaseComplete });
 
     return () => {
       game.destroy(true);

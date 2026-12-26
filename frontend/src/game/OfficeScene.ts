@@ -37,6 +37,8 @@ const WORLD_H = 1020;
 export class OfficeScene extends Phaser.Scene {
   private employees: Employee[] = [];
   private onSelectEmployee?: (emp: Employee) => void;
+  private onPhaseComplete?: () => void;
+  private phaseHandoffFired = false;
   private actors = new Map<string, AgentActor>();
   private rooms: RoomDef[] = [];
   private isDragging = false;
@@ -46,9 +48,10 @@ export class OfficeScene extends Phaser.Scene {
     super('OfficeScene');
   }
 
-  init(data: { employees: Employee[]; onSelectEmployee: (emp: Employee) => void }) {
+  init(data: { employees: Employee[]; onSelectEmployee: (emp: Employee) => void; onPhaseComplete?: () => void }) {
     this.employees = data.employees;
     this.onSelectEmployee = data.onSelectEmployee;
+    this.onPhaseComplete = data.onPhaseComplete;
   }
 
   private buildRooms() {
@@ -437,6 +440,22 @@ export class OfficeScene extends Phaser.Scene {
         }
       }
     });
+
+    // Trigger autonomous department handoff when all active employees hit 100%
+    let typingCount = 0;
+    let doneCount = 0;
+    this.actors.forEach((a) => {
+      if (a.isTyping) {
+        typingCount++;
+        if (a.progress >= 100) doneCount++;
+      }
+    });
+    if (typingCount > 0 && doneCount === typingCount && !this.phaseHandoffFired) {
+      this.phaseHandoffFired = true;
+      this.onPhaseComplete?.();
+    } else if (typingCount > 0 && doneCount < typingCount) {
+      this.phaseHandoffFired = false;
+    }
   }
 
   public syncEmployees(updated: Employee[]) {

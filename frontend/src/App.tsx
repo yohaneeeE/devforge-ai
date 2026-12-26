@@ -126,6 +126,18 @@ export function App() {
     }
   };
 
+  const handleAutoHandoff = () => {
+    const phaseCommands = ['/intake', '/research', '/design', '/build', '/qa', '/docs', '/deploy', '/maintain'];
+    setActivePhase((curr) => {
+      if (curr < 8) {
+        const nextCmd = phaseCommands[curr];
+        setLogs(prev => [`[Auto-Handoff] Phase ${curr} completed (100%) → handing off to ${nextCmd}`, ...prev.slice(0, 49)]);
+        setTimeout(() => runCommand(nextCmd), 0);
+      }
+      return curr;
+    });
+  };
+
   const navItems: { id: Page; label: string; icon: typeof Building2 }[] = [
     { id: 'office', label: 'Virtual Office', icon: Building2 },
     { id: 'command', label: 'Command Center', icon: Terminal },
@@ -175,6 +187,7 @@ export function App() {
             <PhaserOffice
               employees={employees}
               onSelectEmployee={setSelectedEmp}
+              onPhaseComplete={handleAutoHandoff}
             />
 
             {selectedEmp && (
