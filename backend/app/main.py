@@ -4,6 +4,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from .orchestrator import execute_ceo_command
+from .github_builder import generate_and_push_project
 
 # Load root .env if present
 root_env = Path(__file__).resolve().parents[2] / ".env"
@@ -50,6 +51,11 @@ class CommandRequest(BaseModel):
     context: str = ""
 
 
+class GenerateProjectRequest(BaseModel):
+    prompt: str
+    repo_name: str = "devforge-generated-app"
+
+
 @app.get("/api/v1/health")
 def health():
     return {"status": "ok", "service": "devforge-ai", "connections": len(manager.active)}
@@ -66,6 +72,21 @@ async def run_command(req: CommandRequest):
         "mode": result.mode,
         "summary": result.summary,
         "tokens_used": result.tokens_used,
+    })
+    return result
+
+
+@app.post("/api/v1/projects/generate")
+async def generate_project(req: GenerateProjectRequest):
+    result = await generate_and_push_project(req.prompt, req.repo_name)
+    await manager.broadcast({
+        "event": "department.phase_started",
+        "phase": 4,
+        "department": "Development Department",
+        "command": f"generate:{req.repo_name}",
+        "mode": "live",
+        "summary": result.message,
+        "tokens_used": 0,
     })
     return result
 
