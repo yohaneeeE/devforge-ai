@@ -1,18 +1,16 @@
 import Phaser from 'phaser';
-import { DEPARTMENTS, type Employee } from '../data/companyData';
-
-const TILE_W = 54;
-const TILE_H = 27;
+import { type Employee } from '../data/companyData';
 
 interface RoomDef {
   id: string;
   label: string;
-  accent: number;
-  originX: number;
-  originY: number;
+  x: number;
+  y: number;
   w: number;
   h: number;
-  type: 'department' | 'ceo' | 'orchestrator' | 'meeting' | 'cafe' | 'gym' | 'server';
+  floor: number;
+  accent: number;
+  type: 'department' | 'ceo' | 'orchestrator' | 'meeting' | 'cafe' | 'gym' | 'server' | 'lounge';
 }
 
 interface AgentActor {
@@ -23,6 +21,9 @@ interface AgentActor {
   isTyping: boolean;
   animTime: number;
 }
+
+const WORLD_W = 1480;
+const WORLD_H = 1020;
 
 export class OfficeScene extends Phaser.Scene {
   private employees: Employee[] = [];
@@ -42,73 +43,51 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildRooms() {
-    const colGap = 420;
-    const rowGap = 285;
     this.rooms = [
-      // Row 0 — Executive & Lifestyle Wing
-      { id: 'ceo', label: 'CEO SUITE', accent: 0xa78bfa, originX: 280, originY: 160, w: 6, h: 5, type: 'ceo' },
-      { id: 'orchestrator', label: 'AI ORCHESTRATOR', accent: 0x22d3ee, originX: 280 + colGap, originY: 160, w: 6, h: 5, type: 'orchestrator' },
-      { id: 'meeting', label: 'MEETING ROOM', accent: 0x34d399, originX: 280 + colGap * 2, originY: 160, w: 6, h: 5, type: 'meeting' },
-      { id: 'cafe', label: 'CANTEEN & CAFÉ', accent: 0xfbbf24, originX: 280 + colGap * 3, originY: 160, w: 6, h: 5, type: 'cafe' },
-      // Row 1 — Departments P1–P4
-      ...DEPARTMENTS.slice(0, 4).map((d, i) => ({
-        id: d.id,
-        label: `P${d.phase}: ${d.name.toUpperCase()}`,
-        accent: d.accentColor,
-        originX: 280 + colGap * i,
-        originY: 160 + rowGap,
-        w: 6,
-        h: 5,
-        type: 'department' as const,
-      })),
-      // Row 2 — Departments P5–P8
-      ...DEPARTMENTS.slice(4, 8).map((d, i) => ({
-        id: d.id,
-        label: `P${d.phase}: ${d.name.toUpperCase()}`,
-        accent: d.accentColor,
-        originX: 280 + colGap * i,
-        originY: 160 + rowGap * 2,
-        w: 6,
-        h: 5,
-        type: 'department' as const,
-      })),
-      // Row 3 — Gym & Server Room
-      { id: 'gym', label: 'OFFICE GYM & FITNESS', accent: 0xf43f5e, originX: 280 + colGap * 1, originY: 160 + rowGap * 3, w: 6, h: 5, type: 'gym' },
-      { id: 'server', label: 'SERVER & DATA ROOM', accent: 0x38bdf8, originX: 280 + colGap * 2, originY: 160 + rowGap * 3, w: 6, h: 5, type: 'server' },
+      // Row 1 — Lifestyle & Early Phases
+      { id: 'cafe', label: 'CANTEEN & CAFÉ', x: 20, y: 20, w: 340, h: 220, floor: 0xd6bfa0, accent: 0xd97706, type: 'cafe' },
+      { id: 'intake', label: 'P1: INTAKE', x: 380, y: 20, w: 340, h: 220, floor: 0xcbd5e1, accent: 0x7c3aed, type: 'department' },
+      { id: 'research', label: 'P2: RESEARCH', x: 740, y: 20, w: 340, h: 220, floor: 0xc7d2de, accent: 0x0891b2, type: 'department' },
+      { id: 'gym', label: 'OFFICE GYM & FITNESS', x: 1100, y: 20, w: 360, h: 220, floor: 0x9ca3af, accent: 0xe11d48, type: 'gym' },
+
+      // Row 2 — Executive Wing & Architecture
+      { id: 'ceo', label: 'CEO SUITE', x: 20, y: 270, w: 340, h: 220, floor: 0xb99c7b, accent: 0x9333ea, type: 'ceo' },
+      { id: 'orchestrator', label: 'AI ORCHESTRATOR', x: 380, y: 270, w: 340, h: 220, floor: 0xb8c5d6, accent: 0x0284c7, type: 'orchestrator' },
+      { id: 'meeting', label: 'MEETING ROOM', x: 740, y: 270, w: 340, h: 220, floor: 0xd1d5db, accent: 0x059669, type: 'meeting' },
+      { id: 'architecture', label: 'P3: ARCHITECTURE', x: 1100, y: 270, w: 360, h: 220, floor: 0xcbd5e1, accent: 0x4f46e5, type: 'department' },
+
+      // Row 3 — Engineering, QA, Docs, Server Room
+      { id: 'development', label: 'P4: DEVELOPMENT', x: 20, y: 520, w: 340, h: 220, floor: 0xc4d0dc, accent: 0x059669, type: 'department' },
+      { id: 'qa', label: 'P5: QUALITY ASSURANCE', x: 380, y: 520, w: 340, h: 220, floor: 0xcbd5e1, accent: 0xd97706, type: 'department' },
+      { id: 'documentation', label: 'P6: DOCUMENTATION', x: 740, y: 520, w: 340, h: 220, floor: 0xc9b091, accent: 0xdb2777, type: 'department' },
+      { id: 'server', label: 'SERVER & DATA ROOM', x: 1100, y: 520, w: 360, h: 220, floor: 0x1e293b, accent: 0x38bdf8, type: 'server' },
+
+      // Row 4 — Deployment, Lounge & Maintenance
+      { id: 'deployment', label: 'P7: DEPLOYMENT', x: 20, y: 770, w: 460, h: 220, floor: 0xc7d2de, accent: 0x0284c7, type: 'department' },
+      { id: 'lounge', label: 'CENTRAL LOUNGE & RECEPTION', x: 500, y: 770, w: 480, h: 220, floor: 0xc6a984, accent: 0x475569, type: 'lounge' },
+      { id: 'maintenance', label: 'P8: MAINTENANCE', x: 1000, y: 770, w: 460, h: 220, floor: 0xcbd5e1, accent: 0x9333ea, type: 'department' },
     ];
   }
 
-  private iso(room: RoomDef, gx: number, gy: number) {
-    return {
-      x: room.originX + (gx - gy) * (TILE_W / 2),
-      y: room.originY + (gx + gy) * (TILE_H / 2),
-    };
-  }
-
-  private drawIsoDiamond(g: Phaser.GameObjects.Graphics, cx: number, cy: number, w: number, h: number, fill: number, stroke?: number) {
-    g.fillStyle(fill, 1);
-    g.beginPath();
-    g.moveTo(cx, cy - h / 2);
-    g.lineTo(cx + w / 2, cy);
-    g.lineTo(cx, cy + h / 2);
-    g.lineTo(cx - w / 2, cy);
-    g.closePath();
-    g.fillPath();
-    if (stroke !== undefined) {
-      g.lineStyle(1, stroke, 0.35);
-      g.strokePath();
-    }
-  }
-
   create() {
-    this.cameras.main.setBackgroundColor('#060911');
+    this.cameras.main.setBackgroundColor('#0f172a');
     this.buildRooms();
 
+    // Outer building hallway slab
+    const bg = this.add.graphics();
+    bg.fillStyle(0xb0b8c4, 1);
+    bg.fillRect(0, 0, WORLD_W, WORLD_H);
+    bg.lineStyle(1, 0x94a3b8, 0.45);
+    for (let x = 0; x <= WORLD_W; x += 28) bg.lineBetween(x, 0, x, WORLD_H);
+    for (let y = 0; y <= WORLD_H; y += 28) bg.lineBetween(0, y, WORLD_W, y);
+    bg.lineStyle(8, 0xf8fafc, 1);
+    bg.strokeRect(4, 4, WORLD_W - 8, WORLD_H - 8);
+
     this.rooms.forEach((room) => {
-      this.drawRoomSlab(room);
-      this.drawRoomFurniture(room);
+      this.drawRoom(room);
+      this.drawFurniture(room);
       if (room.type === 'department') {
-        this.spawnDepartmentEmployees(room);
+        this.spawnEmployees(room);
       }
     });
 
@@ -116,151 +95,226 @@ export class OfficeScene extends Phaser.Scene {
     this.resetCamera();
   }
 
-  private drawRoomSlab(room: RoomDef) {
+  private drawRoom(room: RoomDef) {
     const g = this.add.graphics();
-    g.setDepth(room.originY - 500);
+    g.setDepth(1);
 
-    // Isometric floor tiles
-    for (let gx = 0; gx < room.w; gx++) {
-      for (let gy = 0; gy < room.h; gy++) {
-        const p = this.iso(room, gx, gy);
-        const checker = (gx + gy) % 2 === 0;
-        const color = checker ? 0x162032 : 0x111a2b;
-        this.drawIsoDiamond(g, p.x, p.y, TILE_W, TILE_H, color, 0x334155);
-      }
+    // Floor base
+    g.fillStyle(room.floor, 1);
+    g.fillRect(room.x, room.y, room.w, room.h);
+
+    // Subtle tile / plank lines
+    g.lineStyle(1, room.type === 'server' ? 0x334155 : 0x64748b, 0.25);
+    const step = 28;
+    for (let x = room.x + step; x < room.x + room.w; x += step) {
+      g.lineBetween(x, room.y, x, room.y + room.h);
+    }
+    for (let y = room.y + step; y < room.y + room.h; y += step) {
+      g.lineBetween(room.x, y, room.x + room.w, y);
     }
 
-    // Back-left & back-right extruded walls
-    const wallH = 44;
-    const p0 = this.iso(room, 0, 0);
-    const pL = this.iso(room, 0, room.h);
-    const pR = this.iso(room, room.w, 0);
+    // Thick architectural white wall + wooden baseboard (top wall)
+    g.fillStyle(0xf8fafc, 1);
+    g.fillRect(room.x, room.y, room.w, 16);
+    g.fillStyle(0x9a6b3e, 1);
+    g.fillRect(room.x, room.y + 16, room.w, 5);
 
-    g.fillStyle(0x131d33, 1);
-    g.beginPath();
-    g.moveTo(p0.x, p0.y);
-    g.lineTo(pL.x, pL.y);
-    g.lineTo(pL.x, pL.y - wallH);
-    g.lineTo(p0.x, p0.y - wallH);
-    g.closePath();
-    g.fillPath();
-    g.lineStyle(2, room.accent, 0.75);
-    g.lineBetween(p0.x, p0.y - wallH + 3, pL.x, pL.y - wallH + 3);
+    // Room walls border
+    g.lineStyle(5, 0xf1f5f9, 1);
+    g.strokeRect(room.x, room.y, room.w, room.h);
+    g.lineStyle(1.5, 0x334155, 0.85);
+    g.strokeRect(room.x - 2, room.y - 2, room.w + 4, room.h + 4);
 
-    g.fillStyle(0x182540, 1);
-    g.beginPath();
-    g.moveTo(p0.x, p0.y);
-    g.lineTo(pR.x, pR.y);
-    g.lineTo(pR.x, pR.y - wallH);
-    g.lineTo(p0.x, p0.y - wallH);
-    g.closePath();
-    g.fillPath();
-    g.lineStyle(2, room.accent, 0.85);
-    g.lineBetween(p0.x, p0.y - wallH + 3, pR.x, pR.y - wallH + 3);
+    // Doorway opening on bottom edge
+    const doorX = room.x + room.w / 2 - 22;
+    g.fillStyle(room.floor, 1);
+    g.fillRect(doorX, room.y + room.h - 4, 44, 10);
+    g.fillStyle(0x8b5a2b, 1);
+    g.fillRect(doorX + 4, room.y + room.h - 4, 36, 5);
 
-    // Floating room sign
-    const accentHex = `#${room.accent.toString(16).padStart(6, '0')}`;
-    this.add.text(room.originX, room.originY - 62, room.label, {
-      fontSize: '12px',
+    // Corner potted plants
+    this.drawPlant(g, room.x + 22, room.y + 38);
+    this.drawPlant(g, room.x + room.w - 22, room.y + room.h - 24);
+
+    // Room label plaque on top wall
+    const labelColor = room.type === 'server' ? '#38bdf8' : '#0f172a';
+    this.add.text(room.x + room.w / 2, room.y + 9, room.label, {
+      fontSize: '10px',
       fontStyle: 'bold',
-      color: accentHex,
-      backgroundColor: '#090e1acc',
-      padding: { x: 8, y: 3 },
+      color: labelColor,
       fontFamily: 'Inter, monospace',
-    }).setOrigin(0.5).setDepth(room.originY + 900);
+    }).setOrigin(0.5).setDepth(30);
   }
 
-  private drawRoomFurniture(room: RoomDef) {
+  private drawPlant(g: Phaser.GameObjects.Graphics, x: number, y: number) {
+    g.fillStyle(0x000000, 0.22);
+    g.fillEllipse(x, y + 7, 20, 8);
+    g.fillStyle(0x9a3412, 1);
+    g.fillRect(x - 6, y, 12, 9);
+    g.fillStyle(0x166534, 1);
+    g.fillCircle(x - 5, y - 4, 7);
+    g.fillCircle(x + 5, y - 4, 7);
+    g.fillStyle(0x22c55e, 1);
+    g.fillCircle(x, y - 8, 7);
+  }
+
+  private drawDesk(g: Phaser.GameObjects.Graphics, x: number, y: number, screenColor: number) {
+    // Shadow
+    g.fillStyle(0x000000, 0.18);
+    g.fillRoundedRect(x - 24, y - 8, 52, 26, 4);
+    // Desk surface
+    g.fillStyle(0x64748b, 1);
+    g.fillRect(x - 24, y - 12, 48, 22);
+    g.lineStyle(1.5, 0x1e293b, 0.9);
+    g.strokeRect(x - 24, y - 12, 48, 22);
+    // Monitor
+    g.fillStyle(0x1e293b, 1);
+    g.fillRect(x - 10, y - 22, 20, 14);
+    g.fillStyle(screenColor, 1);
+    g.fillRect(x - 8, y - 20, 16, 10);
+    // Keyboard
+    g.fillStyle(0xe2e8f0, 1);
+    g.fillRect(x - 9, y + 1, 18, 4);
+    // Swivel chair
+    g.fillStyle(0x334155, 1);
+    g.fillRoundedRect(x - 8, y + 11, 16, 11, 4);
+    g.lineStyle(1, 0x0f172a, 0.9);
+    g.strokeRoundedRect(x - 8, y + 11, 16, 11, 4);
+  }
+
+  private drawFurniture(room: RoomDef) {
     const g = this.add.graphics();
-    g.setDepth(room.originY);
+    g.setDepth(4);
 
     if (room.type === 'cafe') {
-      const bar = this.iso(room, 1.5, 1.2);
+      // Food & espresso bar
       g.fillStyle(0x78350f, 1);
-      g.fillRoundedRect(bar.x - 42, bar.y - 16, 84, 20, 4);
-      g.fillStyle(0xfbbf24, 1);
-      g.fillRect(bar.x - 26, bar.y - 26, 18, 12);
-      [
-        this.iso(room, 3.8, 2.5),
-        this.iso(room, 2.2, 3.4),
-      ].forEach((t) => {
+      g.fillRect(room.x + 40, room.y + 38, 220, 32);
+      g.fillStyle(0xfef3c7, 1);
+      g.fillRect(room.x + 50, room.y + 42, 200, 16);
+      g.fillStyle(0x475569, 1);
+      g.fillRect(room.x + 270, room.y + 36, 36, 40); // fridge
+      // Dining tables
+      [100, 220].forEach((tx) => {
         g.fillStyle(0x92400e, 1);
-        g.fillEllipse(t.x, t.y, 34, 18);
+        g.fillRoundedRect(room.x + tx - 28, room.y + 122, 56, 36, 6);
+        g.lineStyle(1.5, 0x451a03, 0.8);
+        g.strokeRoundedRect(room.x + tx - 28, room.y + 122, 56, 36, 6);
       });
     } else if (room.type === 'gym') {
-      [this.iso(room, 1.5, 2), this.iso(room, 3, 2), this.iso(room, 4.5, 2)].forEach((m) => {
+      // Rubber mat
+      g.fillStyle(0x4b5563, 1);
+      g.fillRect(room.x + 30, room.y + 98, 290, 90);
+      // Treadmills
+      [60, 120, 180].forEach((tx) => {
         g.fillStyle(0x1f2937, 1);
-        g.fillRoundedRect(m.x - 16, m.y - 8, 32, 16, 3);
-        g.fillStyle(0xf43f5e, 1);
-        g.fillRect(m.x - 10, m.y - 22, 20, 12);
+        g.fillRect(room.x + tx, room.y + 40, 34, 52);
+        g.fillStyle(0xe11d48, 1);
+        g.fillRect(room.x + tx + 4, room.y + 42, 26, 8);
       });
-      const bench = this.iso(room, 3, 3.8);
-      g.fillStyle(0x334155, 1);
-      g.fillRoundedRect(bench.x - 22, bench.y - 8, 44, 12, 3);
+      // Punching bags & dumbbells
+      [250, 295].forEach((px) => {
+        g.fillStyle(0x111827, 1);
+        g.fillCircle(room.x + px, room.y + 68, 14);
+      });
     } else if (room.type === 'server') {
       for (let i = 0; i < 4; i++) {
-        const sp = this.iso(room, 1 + i * 1.2, 1.5);
+        const sx = room.x + 48 + i * 74;
         g.fillStyle(0x0f172a, 1);
-        g.fillRoundedRect(sp.x - 10, sp.y - 36, 20, 38, 3);
-        const led = this.add.circle(sp.x, sp.y - 26, 2.5, i % 2 === 0 ? 0x34d399 : 0x38bdf8).setDepth(room.originY + 20);
-        this.tweens.add({ targets: led, alpha: 0.2, duration: 600 + i * 150, yoyo: true, repeat: -1 });
+        g.fillRect(sx, room.y + 42, 46, 98);
+        g.lineStyle(1.5, 0x38bdf8, 0.7);
+        g.strokeRect(sx, room.y + 42, 46, 98);
+        const led = this.add.circle(sx + 14, room.y + 58, 3, i % 2 === 0 ? 0x34d399 : 0x38bdf8).setDepth(10);
+        this.tweens.add({ targets: led, alpha: 0.2, duration: 550 + i * 160, yoyo: true, repeat: -1 });
       }
+      this.drawDesk(g, room.x + 180, room.y + 172, 0x38bdf8);
     } else if (room.type === 'meeting') {
-      const mp = this.iso(room, 3, 2.5);
-      g.fillStyle(0x334155, 1);
-      g.fillEllipse(mp.x, mp.y, 96, 44);
-      g.lineStyle(2, 0x34d399, 0.5);
-      g.strokeEllipse(mp.x, mp.y, 96, 44);
-    } else {
-      // Desk monitor cluster for CEO / Orchestrator / Departments
-      const spots = [
-        [1.2, 1.2], [3.2, 1.2], [4.8, 1.2], [2, 3], [4, 3],
-      ];
-      const count = room.type === 'department' ? 5 : 2;
-      for (let i = 0; i < count; i++) {
-        const [gx, gy] = spots[i];
-        const p = this.iso(room, gx, gy);
-        this.drawIsoDiamond(g, p.x, p.y - 4, 38, 18, 0x475569, 0x64748b);
-        g.fillStyle(0x0f172a, 1);
-        g.fillRect(p.x - 8, p.y - 22, 16, 12);
-        const glow = this.add.rectangle(p.x, p.y - 16, 13, 9, room.accent, 0.85).setDepth(room.originY + 10);
-        this.tweens.add({ targets: glow, alpha: 0.5, duration: 900 + i * 160, yoyo: true, repeat: -1 });
+      g.fillStyle(0x78553a, 1);
+      g.fillRoundedRect(room.x + 70, room.y + 82, 200, 74, 14);
+      g.lineStyle(2, 0x3f2718, 0.85);
+      g.strokeRoundedRect(room.x + 70, room.y + 82, 200, 74, 14);
+      // Whiteboard
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(room.x + 95, room.y + 28, 150, 20);
+      g.lineStyle(1.5, 0x475569, 1);
+      g.strokeRect(room.x + 95, room.y + 28, 150, 20);
+    } else if (room.type === 'ceo' || room.type === 'lounge') {
+      if (room.type === 'ceo') {
+        this.drawDesk(g, room.x + 170, room.y + 78, 0xa78bfa);
       }
+      // Sofas
+      g.fillStyle(0x475569, 1);
+      g.fillRoundedRect(room.x + room.w / 2 - 60, room.y + 126, 120, 36, 8);
+      g.lineStyle(1.5, 0x1e293b, 0.9);
+      g.strokeRoundedRect(room.x + room.w / 2 - 60, room.y + 126, 120, 36, 8);
+    } else if (room.type === 'orchestrator') {
+      this.drawDesk(g, room.x + 100, room.y + 80, 0x22d3ee);
+      this.drawDesk(g, room.x + 240, room.y + 80, 0x38bdf8);
+      this.drawDesk(g, room.x + 170, room.y + 150, 0x34d399);
+    } else {
+      // 5 desks for department rooms
+      const spots = this.getDepartmentSpots(room);
+      spots.forEach(([dx, dy]) => this.drawDesk(g, dx, dy, room.accent));
     }
   }
 
-  private spawnDepartmentEmployees(room: RoomDef) {
-    const deptEmps = this.employees.filter((e) => e.department === room.id).slice(0, 5);
-    const spots = [
-      [1.2, 1.8], [3.2, 1.8], [4.8, 1.8], [2, 3.6], [4, 3.6],
+  private getDepartmentSpots(room: RoomDef): Array<[number, number]> {
+    const cx = room.x + room.w / 2;
+    return [
+      [cx - 95, room.y + 72],
+      [cx, room.y + 72],
+      [cx + 95, room.y + 72],
+      [cx - 56, room.y + 150],
+      [cx + 56, room.y + 150],
     ];
+  }
+
+  private spawnEmployees(room: RoomDef) {
+    const deptEmps = this.employees.filter((e) => e.department === room.id).slice(0, 5);
+    const spots = this.getDepartmentSpots(room);
+
     deptEmps.forEach((emp, i) => {
-      const [gx, gy] = spots[i % spots.length];
-      const p = this.iso(room, gx, gy);
-      const container = this.add.container(p.x, p.y).setDepth(room.originY + gy * 10 + 100);
+      const [dx, dy] = spots[i % spots.length];
+      const py = dy + 16;
+      const container = this.add.container(dx, py).setDepth(20);
 
-      const shadow = this.add.ellipse(0, 4, 18, 7, 0x000000, 0.45);
+      // Outlined retro pixel-art human character
       const sprite = this.add.graphics();
-      sprite.fillStyle(0x0f172a, 1);
-      sprite.fillRect(-4, -5, 3, 7);
-      sprite.fillRect(1, -5, 3, 7);
+      sprite.fillStyle(0x000000, 0.28);
+      sprite.fillEllipse(0, 8, 16, 6);
+      // Legs
+      sprite.fillStyle(0x1e293b, 1);
+      sprite.fillRect(-5, 0, 4, 7);
+      sprite.fillRect(1, 0, 4, 7);
+      // Body
       sprite.fillStyle(emp.outfitColor, 1);
-      sprite.fillRoundedRect(-6, -16, 12, 12, 3);
+      sprite.fillRoundedRect(-6, -12, 12, 13, 3);
+      sprite.lineStyle(1, 0x0f172a, 0.9);
+      sprite.strokeRoundedRect(-6, -12, 12, 13, 3);
+      // Head
       sprite.fillStyle(emp.skinColor, 1);
-      sprite.fillRoundedRect(-5, -26, 10, 10, 4);
+      sprite.fillRoundedRect(-6, -24, 12, 12, 4);
+      sprite.lineStyle(1, 0x0f172a, 0.9);
+      sprite.strokeRoundedRect(-6, -24, 12, 12, 4);
+      // Eyes
+      sprite.fillStyle(0x0f172a, 1);
+      sprite.fillRect(-3, -18, 2, 2);
+      sprite.fillRect(1, -18, 2, 2);
+      // Hair
       sprite.fillStyle(emp.hairColor, 1);
-      sprite.fillRoundedRect(-6, -28, 12, 5, 2);
+      sprite.fillRoundedRect(-6, -26, 12, 5, 2);
 
-      const label = this.add.text(0, 7, emp.name, {
+      const label = this.add.text(0, 10, emp.name, {
         fontSize: '8px',
-        color: '#e2e8f0',
+        fontStyle: 'bold',
+        color: '#f8fafc',
         backgroundColor: '#0f172acc',
         padding: { x: 2, y: 1 },
         fontFamily: 'Inter, sans-serif',
       }).setOrigin(0.5, 0);
 
-      const statusDot = this.add.circle(7, -26, 3, emp.status === 'WORKING' ? 0x34d399 : 0x64748b);
-      container.add([shadow, sprite, label, statusDot]);
+      const statusDot = this.add.circle(7, -24, 3, emp.status === 'WORKING' ? 0x22c55e : 0x94a3b8);
+      container.add([sprite, label, statusDot]);
       container.setSize(24, 36);
       container.setInteractive({ useHandCursor: true });
       container.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -272,9 +326,9 @@ export class OfficeScene extends Phaser.Scene {
         emp,
         container,
         statusDot,
-        baseY: p.y,
+        baseY: py,
         isTyping: emp.status === 'WORKING',
-        animTime: i * 0.6,
+        animTime: i * 0.5,
       });
     });
   }
@@ -283,7 +337,7 @@ export class OfficeScene extends Phaser.Scene {
     const dt = delta / 1000;
     this.actors.forEach((actor) => {
       actor.animTime += dt;
-      const bob = actor.isTyping ? Math.sin(actor.animTime * 10) * 1.6 : Math.sin(actor.animTime * 2) * 0.7;
+      const bob = actor.isTyping ? Math.sin(actor.animTime * 11) * 1.5 : Math.sin(actor.animTime * 2) * 0.5;
       actor.container.y = actor.baseY + bob;
     });
   }
@@ -294,43 +348,40 @@ export class OfficeScene extends Phaser.Scene {
       if (!next) return;
       actor.emp = next;
       actor.isTyping = next.status === 'WORKING';
-      actor.statusDot.setFillStyle(next.status === 'WORKING' ? 0x34d399 : next.status === 'THINKING' ? 0xfbbf24 : 0x64748b);
+      actor.statusDot.setFillStyle(next.status === 'WORKING' ? 0x22c55e : next.status === 'THINKING' ? 0xf59e0b : 0x94a3b8);
     });
   }
 
   public focusRoom(roomId: string) {
     const room = this.rooms.find((r) => r.id === roomId);
     if (!room) return;
-    this.cameras.main.pan(room.originX, room.originY + 35, 450, 'Power2');
-    this.cameras.main.zoomTo(1.15, 450, 'Power2');
+    this.cameras.main.pan(room.x + room.w / 2, room.y + room.h / 2, 450, 'Power2');
+    this.cameras.main.zoomTo(1.25, 450, 'Power2');
   }
 
   public zoomBy(delta: number) {
     const cam = this.cameras.main;
-    cam.setZoom(Phaser.Math.Clamp(cam.zoom + delta, 0.35, 2.0));
+    cam.setZoom(Phaser.Math.Clamp(cam.zoom + delta, 0.45, 2.2));
   }
 
   public resetCamera() {
     const cam = this.cameras.main;
-    const fitZoom = Phaser.Math.Clamp(Math.min(cam.width / 1760, cam.height / 1180), 0.38, 1.0);
+    const fitZoom = Phaser.Math.Clamp(Math.min(cam.width / WORLD_W, cam.height / WORLD_H) * 0.96, 0.4, 1.15);
     cam.setZoom(fitZoom);
-    cam.centerOn(910, 610);
+    cam.centerOn(WORLD_W / 2, WORLD_H / 2);
   }
 
   private setupCameraControls() {
     this.scale.on('resize', () => this.resetCamera());
-
     this.input.on('wheel', (_p: unknown, _g: unknown, _dx: number, dy: number) => {
       this.zoomBy(dy > 0 ? -0.1 : 0.1);
     });
-
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0 || pointer.rightButtonDown()) {
         this.isDragging = true;
         this.dragStart = { x: pointer.x, y: pointer.y };
       }
     });
-
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!this.isDragging || !pointer.isDown) return;
       const cam = this.cameras.main;
@@ -338,7 +389,6 @@ export class OfficeScene extends Phaser.Scene {
       cam.scrollY -= (pointer.y - this.dragStart.y) / cam.zoom;
       this.dragStart = { x: pointer.x, y: pointer.y };
     });
-
     this.input.on('pointerup', () => {
       this.isDragging = false;
     });
