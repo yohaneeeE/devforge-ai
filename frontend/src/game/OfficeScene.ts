@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { Employee } from '../data/companyData';
+import { DEPARTMENTS, type Employee } from '../data/companyData';
 
 const TILE_W = 72;
 const TILE_H = 36;
@@ -31,7 +31,9 @@ interface AgentActor {
 }
 
 export class OfficeScene extends Phaser.Scene {
+  private allEmployees: Employee[] = [];
   private employees: Employee[] = [];
+  private activeDeptId = 'development';
   private onSelectEmployee?: (emp: Employee) => void;
   private actors = new Map<string, AgentActor>();
   private selectedId: string | null = null;
@@ -54,11 +56,24 @@ export class OfficeScene extends Phaser.Scene {
     super('OfficeScene');
   }
 
-  init(data: { employees: Employee[]; onSelectEmployee: (emp: Employee) => void }) {
-    // Show Development Department (5 employees) as the flagship detailed isometric room
-    const devEmps = data.employees.filter((e) => e.department === 'development').slice(0, 5);
-    this.employees = devEmps.length > 0 ? devEmps : data.employees.slice(0, 5);
+  init(data: { employees: Employee[]; onSelectEmployee: (emp: Employee) => void; departmentId?: string }) {
+    this.allEmployees = data.employees;
+    this.activeDeptId = data.departmentId ?? this.activeDeptId ?? 'development';
+    const deptEmps = this.allEmployees.filter((e) => e.department === this.activeDeptId).slice(0, 5);
+    this.employees = deptEmps.length > 0 ? deptEmps : this.allEmployees.slice(0, 5);
     this.onSelectEmployee = data.onSelectEmployee;
+  }
+
+  public switchDepartment(deptId: string) {
+    if (this.activeDeptId === deptId) return;
+    this.activeDeptId = deptId;
+    this.selectedId = null;
+    this.actors.clear();
+    this.scene.restart({
+      employees: this.allEmployees,
+      onSelectEmployee: this.onSelectEmployee,
+      departmentId: deptId,
+    });
   }
 
   private isoToScreen(gx: number, gy: number) {
@@ -90,11 +105,15 @@ export class OfficeScene extends Phaser.Scene {
     this.setupCameraControls();
     this.setupFloorClickWalk();
 
+    const dept = DEPARTMENTS.find((d) => d.id === this.activeDeptId);
+    const title = dept ? `P${dept.phase}: ${dept.name.toUpperCase()} DEPARTMENT — ISOMETRIC FLOOR` : 'ISOMETRIC FLOOR';
+    const accentHex = dept ? `#${dept.accentColor.toString(16).padStart(6, '0')}` : '#67e8f9';
+
     // Subtle header badge inside world
-    this.add.text(this.originX, 46, 'DEVELOPMENT DEPARTMENT — ISOMETRIC FLOOR', {
+    this.add.text(this.originX, 46, title, {
       fontSize: '14px',
       fontStyle: 'bold',
-      color: '#67e8f9',
+      color: accentHex,
       fontFamily: 'Inter, monospace',
     }).setOrigin(0.5).setDepth(2000);
 
@@ -469,6 +488,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   public syncEmployees(updated: Employee[]) {
+    this.allEmployees = updated;
     this.actors.forEach((actor, id) => {
       const next = updated.find((e) => e.id === id);
       if (!next) return;
