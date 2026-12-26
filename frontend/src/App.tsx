@@ -108,7 +108,6 @@ export function App() {
 
     // Forward to FastAPI backend when available
     try {
-      const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000';
       const res = await fetch(`${apiUrl}/api/v1/orchestrator/command`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -117,11 +116,13 @@ export function App() {
       if (res.ok) {
         const data = await res.json();
         if (!wsConnected && data.summary) {
-          setLogs(prev => [`[Orchestrator:${data.mode}] ${data.summary}`, ...prev]);
+          setLogs(prev => [`[Orchestrator:${data.mode}] Phase ${data.phase ?? activePhase} — ${data.summary}`, ...prev.slice(0, 49)]);
         }
+      } else {
+        setLogs(prev => [`[Error] Backend returned HTTP ${res.status} for "${cmd}".`, ...prev.slice(0, 49)]);
       }
-    } catch {
-      // Backend offline; keep local simulation running
+    } catch (err) {
+      setLogs(prev => [`[Offline] Could not reach backend (${err instanceof Error ? err.message : 'network error'}).`, ...prev.slice(0, 49)]);
     }
   };
 
