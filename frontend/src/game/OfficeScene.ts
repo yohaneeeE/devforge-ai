@@ -17,7 +17,13 @@ interface AgentActor {
   emp: Employee;
   container: Phaser.GameObjects.Container;
   statusDot: Phaser.GameObjects.Arc;
-  baseY: number;
+  homeX: number;
+  homeY: number;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  waitTimer: number;
   isTyping: boolean;
   animTime: number;
 }
@@ -326,19 +332,71 @@ export class OfficeScene extends Phaser.Scene {
         emp,
         container,
         statusDot,
-        baseY: py,
+        homeX: dx,
+        homeY: py,
+        x: dx,
+        y: py,
+        targetX: dx,
+        targetY: py,
+        waitTimer: 1 + (i * 1.3) + Math.random() * 4,
         isTyping: emp.status === 'WORKING',
         animTime: i * 0.5,
       });
     });
   }
 
+  private pickRoamTarget(actor: AgentActor) {
+    // 45% chance to stroll to a shared lifestyle room, 55% chance to roam nearby
+    const roll = Math.random();
+    if (roll < 0.45) {
+      const hangoutRooms = ['cafe', 'gym', 'lounge', 'meeting'];
+      const chosenId = hangoutRooms[Math.floor(Math.random() * hangoutRooms.length)];
+      const room = this.rooms.find((r) => r.id === chosenId);
+      if (room) {
+        actor.targetX = room.x + 55 + Math.random() * (room.w - 110);
+        actor.targetY = room.y + 80 + Math.random() * (room.h - 120);
+        return;
+      }
+    }
+    actor.targetX = actor.homeX + (Math.random() - 0.5) * 70;
+    actor.targetY = actor.homeY + (Math.random() - 0.5) * 40;
+  }
+
   update(_time: number, delta: number) {
     const dt = delta / 1000;
     this.actors.forEach((actor) => {
       actor.animTime += dt;
-      const bob = actor.isTyping ? Math.sin(actor.animTime * 11) * 1.5 : Math.sin(actor.animTime * 2) * 0.5;
-      actor.container.y = actor.baseY + bob;
+
+      if (actor.isTyping) {
+        // Working employees return straight to their assigned desk and type
+        actor.targetX = actor.homeX;
+        actor.targetY = actor.homeY;
+      }
+
+      const dx = actor.targetX - actor.x;
+      const dy = actor.targetY - actor.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 3) {
+        const speed = actor.isTyping ? 95 : 52;
+        actor.x += (dx / dist) * speed * dt;
+        actor.y += (dy / dist) * speed * dt;
+        const stepBob = Math.abs(Math.sin(actor.animTime * 11)) * 3.5;
+        actor.container.setPosition(actor.x, actor.y - stepBob);
+      } else {
+        actor.x = actor.targetX;
+        actor.y = actor.targetY;
+        const idleBob = actor.isTyping ? Math.sin(actor.animTime * 11) * 1.5 : Math.sin(actor.animTime * 2) * 0.6;
+        actor.container.setPosition(actor.x, actor.y + idleBob);
+
+        if (!actor.isTyping) {
+          actor.waitTimer -= dt;
+          if (actor.waitTimer <= 0) {
+            this.pickRoamTarget(actor);
+            actor.waitTimer = 3.5 + Math.random() * 5.5;
+          }
+        }
+      }
     });
   }
 
