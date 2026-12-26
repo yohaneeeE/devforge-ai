@@ -26,6 +26,7 @@ interface AgentActor {
   y: number;
   waypoints: Array<{ x: number; y: number }>;
   progress: number;
+  workSpeed: number;
   waitTimer: number;
   isTyping: boolean;
   animTime: number;
@@ -345,6 +346,7 @@ export class OfficeScene extends Phaser.Scene {
 
       const homeDoorX = room.x + room.w / 2;
       const homeDoorY = room.y + room.h + 10;
+      const workSpeed = 2.8 + ((i * 1.7 + room.x * 0.01) % 6.2);
 
       this.actors.set(emp.id, {
         emp,
@@ -359,6 +361,7 @@ export class OfficeScene extends Phaser.Scene {
         y: py,
         waypoints: [],
         progress: emp.status === 'WORKING' ? 5 : 0,
+        workSpeed,
         waitTimer: 1 + (i * 1.3) + Math.random() * 4,
         isTyping: emp.status === 'WORKING',
         animTime: i * 0.5,
@@ -427,7 +430,7 @@ export class OfficeScene extends Phaser.Scene {
 
         if (actor.isTyping) {
           if (actor.progress < 100) {
-            actor.progress = Math.min(100, actor.progress + dt * 6.5);
+            actor.progress = Math.min(100, actor.progress + dt * actor.workSpeed);
           }
           const pct = Math.round(actor.progress);
           actor.statusText.setText(pct >= 100 ? 'DONE • 100%' : `WORKING • ${pct}%`);

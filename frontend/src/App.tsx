@@ -98,7 +98,7 @@ export function App() {
       setEmployees(prev => prev.map(e =>
         e.department === dept.id
           ? { ...e, status: 'WORKING', currentTask: `Executing Phase ${dept.phase}: ${dept.label}` }
-          : { ...e, status: 'IDLE' }
+          : e
       ));
       setLogs(prev => [`[CEO -> Orchestrator] ${cmd} | Activated ${dept.name} (5 employees)`, ...prev]);
     } else {
