@@ -58,6 +58,47 @@ export class OfficeScene extends Phaser.Scene {
     this.drawRoom(910, 20, 220, 110, '🖥️ SERVER ROOM', 0x38bdf8);
     this.drawRoom(1150, 20, 220, 110, '☕ BREAK ROOM', 0xfbbf24);
     this.drawRoom(30, 770, 1340, 90, '🏢 RECEPTION AREA & LOBBY', 0x64748b);
+
+    const g = this.add.graphics();
+    // Meeting room table
+    g.fillStyle(0x1e293b, 1);
+    g.fillRoundedRect(700, 62, 140, 44, 14);
+    g.lineStyle(1, 0x34d399, 0.5);
+    g.strokeRoundedRect(700, 62, 140, 44, 14);
+
+    // Server racks with LEDs
+    for (let i = 0; i < 4; i++) {
+      const rx = 932 + i * 46;
+      g.fillStyle(0x0b1220, 1);
+      g.fillRoundedRect(rx, 52, 32, 62, 4);
+      g.lineStyle(1, 0x38bdf8, 0.6);
+      g.strokeRoundedRect(rx, 52, 32, 62, 4);
+      const led = this.add.circle(rx + 10, 66, 3, i % 2 === 0 ? 0x34d399 : 0x22d3ee);
+      this.tweens.add({ targets: led, alpha: 0.25, duration: 700 + i * 200, yoyo: true, repeat: -1 });
+      this.add.circle(rx + 22, 66, 3, 0x38bdf8);
+    }
+
+    // Break room coffee station
+    g.fillStyle(0x3f2e21, 1);
+    g.fillRoundedRect(1175, 58, 70, 26, 4);
+    g.fillStyle(0x94a3b8, 1);
+    g.fillRect(1188, 62, 18, 18);
+    g.fillStyle(0xfbbf24, 1);
+    g.fillCircle(1224, 71, 6);
+
+    // Indoor plants in corners
+    const plantCoords = [
+      [50, 95], [270, 95], [610, 95], [1345, 95], [55, 815], [1345, 815],
+    ];
+    plantCoords.forEach(([px, py]) => {
+      g.fillStyle(0x7c2d12, 1);
+      g.fillCircle(px, py, 8);
+      g.fillStyle(0x16a34a, 1);
+      g.fillCircle(px - 4, py - 4, 6);
+      g.fillCircle(px + 4, py - 4, 6);
+      g.fillStyle(0x22c55e, 1);
+      g.fillCircle(px, py - 7, 5);
+    });
   }
 
   private drawDepartmentRooms() {
@@ -130,7 +171,29 @@ export class OfficeScene extends Phaser.Scene {
         container.setData('baseY', container.y);
       }
 
+      // Speech bubble for active employees
+      const existingBubble = container.getData('bubble') as Phaser.GameObjects.Container | undefined;
+      if (existingBubble) {
+        existingBubble.destroy();
+        container.setData('bubble', undefined);
+      }
+
       if (emp.status === 'WORKING' || emp.status === 'THINKING') {
+        const bubble = this.add.container(0, -34);
+        const shortText = (emp.currentTask || 'Working...').slice(0, 16) + ((emp.currentTask || '').length > 16 ? '…' : '');
+        const txt = this.add.text(0, 0, shortText, {
+          fontSize: '8px',
+          color: '#0f172a',
+          fontFamily: 'Inter, sans-serif',
+          fontStyle: 'bold',
+        }).setOrigin(0.5);
+        const bg = this.add.graphics();
+        bg.fillStyle(emp.status === 'WORKING' ? 0x67e8f9 : 0xfde68a, 0.96);
+        bg.fillRoundedRect(-txt.width / 2 - 5, -txt.height / 2 - 3, txt.width + 10, txt.height + 6, 4);
+        bubble.add([bg, txt]);
+        container.add(bubble);
+        container.setData('bubble', bubble);
+
         this.tweens.add({
           targets: container,
           y: (container.getData('baseY') as number) - 3,
