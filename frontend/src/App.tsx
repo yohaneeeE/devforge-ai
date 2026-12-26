@@ -289,18 +289,37 @@ export function App() {
           <div className="card">
             <h3 style={{ marginBottom: '12px' }}>Document Center — Deliverables</h3>
             <table>
-              <thead><tr><th>Phase</th><th>Department</th><th>Deliverable</th><th>Status</th></tr></thead>
+              <thead><tr><th>Phase</th><th>Department</th><th>Deliverable</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                {DEPARTMENTS.flatMap(d => d.deliverables.map(file => (
-                  <tr key={`${d.id}-${file}`}>
-                    <td>P{d.phase}</td>
-                    <td>{d.name}</td>
-                    <td><code>{file}</code></td>
-                    <td style={{ color: d.phase < activePhase ? 'var(--green)' : d.phase === activePhase ? 'var(--cyan)' : 'var(--muted)' }}>
-                      {d.phase < activePhase ? 'Ready' : d.phase === activePhase ? 'In Progress' : 'Pending'}
-                    </td>
-                  </tr>
-                )))}
+                {DEPARTMENTS.flatMap(d => d.deliverables.map(file => {
+                  const isReady = d.phase < activePhase;
+                  const downloadDoc = () => {
+                    const phaseLogs = logs.filter(l => l.includes(`Phase ${d.phase}`) || l.includes(d.name)).join('\n');
+                    const content = `# ${d.name} — ${file}\n\nPhase: ${d.phase}/8 (${d.label})\nStatus: ${isReady ? 'Ready' : d.phase === activePhase ? 'In Progress' : 'Pending'}\n\n## Recent Activity & AI Output\n${phaseLogs || 'No AI logs recorded yet.'}\n`;
+                    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = file.replace(/\/$/, '') + (file.endsWith('/') ? 'summary.md' : '');
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  };
+                  return (
+                    <tr key={`${d.id}-${file}`}>
+                      <td>P{d.phase}</td>
+                      <td>{d.name}</td>
+                      <td><code>{file}</code></td>
+                      <td style={{ color: isReady ? 'var(--green)' : d.phase === activePhase ? 'var(--cyan)' : 'var(--muted)' }}>
+                        {isReady ? 'Ready' : d.phase === activePhase ? 'In Progress' : 'Pending'}
+                      </td>
+                      <td>
+                        <button className={`btn ${isReady ? 'cyan' : ''}`} style={{ padding: '4px 10px', fontSize: '0.75rem' }} onClick={downloadDoc}>
+                          {isReady ? 'Open / Download' : 'Preview'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                }))}
               </tbody>
             </table>
           </div>
